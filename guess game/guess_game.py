@@ -28,7 +28,7 @@ def user_guess(attempts):
             print("that's not a number genius")
 
      if user_guess == random_num:
-        print(f"you guessed it, it was {user_guess}, Took {attempts} attempts")
+        print(f"you guessed it, it was {user_guess}, Took {15 - +attempts} attempts")
         break
      elif attempts == 0:
         print(f"you lost! it was {random_num}")
@@ -50,6 +50,7 @@ while True:
     user_guess(max_attempts)
 
     replay = input("Wanna play again? yes -> [y] | no -> [n]\n >")
+   
     if replay.lower() == "n":
         print("sayonara!")
         break
