@@ -1,64 +1,77 @@
-from fastapi import FastAPI, HTTPException, Path, status
-from typing import Optional
+from fastapi import FastAPI, HTTPException, Depends
+from sqlalchemy import create_engine, Column, Integer, String , ForeignKey
+from sqlalchemy.orm import sessionmaker, session
+from sqlalchemy.ext.declarative import declarative_base
+
+from typing import Optional, List
 from pydantic import BaseModel
 
-app = FastAPI()
+app = FastAPI(title="Notes")
 
-users = {
-     5 : {
-         "name": "mona",
-         "age": 45
-     }
-}
+#database
+engine =  create_engine("sqlite:///Notes.db", connect_args={"check_same_thread": False})
+sessionlocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base = declarative_base()
 
-class user(BaseModel):
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String)
+
+class Notes(Base):
+    __tablename__ = "notes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String)
+    content = Column(String)
+    user_id = Column(Integer, ForeignKey("users.id"))
+
+Base.metadata.create_all(bind=engine)
+
+def get_db():
+    db = sessionlocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+#pydantic models
+class CreateUser(BaseModel):
     name: str
-    age: int
 
-class userupdate(BaseModel):
-    name: Optional[str] = None
-    age: Optional[int] = None
+class userresponse(BaseModel):
+    id: int
+    name: str
 
+class CreateTable(BaseModel):
+    title: str
+    content: str
+class Notesresponse(BaseModel):
+    id: int
+    title: str
+    content: str
+    user_id: int
 
 @app.get("/")
 def root():
-    return {"message": "smd gpt for making me do it all over again"}
+    return({"message": "Notes app"})
 
-@app.get("/users/{user_id}")
-def get_user(user_id:int = Path(..., description="id please")):
-    if user_id not in users:
+@app.post("/users")
+def create_user(user:CreateUser, db:session = Depends(get_db)):
+    db_user = User(name = user.name)
+
+    db.add(db_user)
+    db.commit()
+    db.refresh(db_user)
+    return db_user
+
+@app.get("/users/{user_id}", response_model=userresponse)
+def get_user(user_id:int, db:session = Depends(get_db)):
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
         raise HTTPException(status_code=404, detail="user not found")
-    
-    return users[user_id]
-
-@app.post("/users/{user_id}", status_code=status.HTTP_201_CREATED)
-def create_user(user_id:int, user:user):
-    if user_id in users:
-        raise HTTPException(status_code=409, detail="user already exists")
-    
-    users[user_id] = user.model_dump()
     return user
-
-@app.put("/users/{user_id}")
-def update_user(user_id:int, user:userupdate):
-    if user_id not in users:
-        raise HTTPException(status_code=404, detail="user not found")
-    
-    current_user = users[user_id]
-
-    if user.name is not None:
-        current_user["name"] = user.name
-    if user.age is not None:
-        current_user["age"] = user.age
-
-    return current_user
-
-@app.delete("/users/{user_id}")
-def delete_user(user_id:int):
-    if user_id not in users:
-        raise HTTPException(status_code=404, detail="user not found")
-    deleted_user = users.pop(user_id)
-    return {"message": "user have been vanished", "deleted_user": deleted_user}
 
 
 
